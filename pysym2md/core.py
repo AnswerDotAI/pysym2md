@@ -209,5 +209,9 @@ def pysym2md(
 ):
     "Generate a list of symbols corresponding to a python package in a markdown format."
     markdown_content = generate_markdown(package_name, include_no_docstring, verbose)
-    Path(output_file).write_text(markdown_content)
+    p = Path(output_file)
+    if p.exists() and p.read_text() == markdown_content:
+        if verbose: print(f"No changes to {output_file}")
+        return
+    p.write_text(markdown_content)
     if verbose: print(f"Documentation generated in {output_file}")

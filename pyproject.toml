@@ -7,7 +7,7 @@ name = "pysym2md"
 dynamic = ["version"]
 description = "Generate manifest of public symbols win python projects w/docstrings"
 readme = "README.md"
-requires-python = ">=3.7"
+requires-python = ">=3.11"
 license = "Apache-2.0"
 authors = [{name = "Hamel Husain", email = "hamel.husain@gmail.com"}]
 keywords = ['nbdev', 'jupyter', 'notebook', 'python']
