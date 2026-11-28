@@ -2,7 +2,7 @@
 
 ## fastcore.aio
 
-> Bridging async and sync code: `run_sync`, `iter_sync`, `ctx_sync`, `athreaded`, `maybe_await`, and `then`, plus `Debounce` for coalescing bursts of calls
+> Bridging async and sync code: `run_sync`, `iter_sync`, `ctx_sync`, `athreaded`, `maybe_await`, and `then`, plus `Debounce` for coalescing bursts of calls and `RingQueue` for bounded drop-oldest async queues
 > 
 > ## Calling async code from sync code
 > 
@@ -87,6 +87,21 @@
     - `def flush(self)`
         Run any pending fire now instead of waiting; exceptions propagate to the caller
 
+
+- `class RingQueue`
+    Bounded async queue that drops the oldest item when full
+
+    - `def __init__(self, maxlen)`
+    - `def put_nowait(self, x)`
+        Append `x`, evicting the oldest item if full, and wake any waiting consumer
+
+    - `def get_nowait(self)`
+        Pop and return the oldest item, or raise `asyncio.QueueEmpty` if empty
+
+    - `def get(self)`
+        Wait for and return the oldest item
+
+    - `def __len__(self)`
 
 - `def enable_async_magics(ip, fmt)`
     Let line and cell magics on `ip` be async: coroutine results are awaited. Idempotent per shell.
@@ -655,6 +670,10 @@
 
     - `def __repr__(self)`
 
+- `class FullString`
+    A pretty string that tools leave untruncated.
+
+
 - `def even_mults(start, stop, n)`
     Build log-stepped array from `start` to `stop` in `n` steps.
 
@@ -702,6 +721,18 @@
 
 - `def revive_dates(o)`
     Recursively convert ISO8601-formatted strings in a decoded JSON tree into `datetime` objects
+
+## fastcore.diff
+
+> Line and word differences between plain-text sources.
+> 
+> Docs: https://fastcore.fast.ai/diff.html.md
+
+- `def diff_lines(old, new, context, final_newline, min_ratio)`
+    Line diffs with word-level replacements for similar changed lines.
+
+- `def source_diff(old_source, new_source, context, final_newline)`
+    Unified source diff, including missing-final-newline markers.
 
 ## fastcore.docments
 
@@ -828,6 +859,12 @@
 ## fastcore.foundation
 
 > The `L` class and helpers for it
+> 
+> `L` wraps a Python list with NumPy-style indexing (ints, slices, index lists, boolean masks) and chainable methods.
+> 
+> `L(None)` is empty; `L('abc')` (and bytes, dicts, arrays, tensors) stays a single item unless `use_list=True`; `use_list=None` wraps an array or DataFrame in place without copying; `L(existing_L)` returns the same object via `_L_Meta`.
+> 
+> Override `_new(self, items, *args, **kwargs)` in `L` subclasses to preserve metadata across slices and chained methods.
 > 
 > `add_docs` attaches docstrings to a class and its methods from a dictionary. `docs` is its decorator form. Both check that every public method has documentation.
 > 
@@ -1311,7 +1348,7 @@
     Helper to create an error output dict
 
 - `def concat_streams(outputs)`
-    Concatenate stream outputs by name (stdout/stderr), preserving execute_result at end
+    Concatenate stdout/stderr and Markdown streams, preserving execute_result at end
 
 - `@delegates(preferred_out) def preferred_msg_out(out, **kwargs)`
     Preferred mime type and content for any Jupyter output dict (stream, error, or data-bearing)
@@ -1384,7 +1421,7 @@
 - `class Found`
     Mixin for find-result containers: `matched` ids, id-only indexing, and match/context kinds
 
-    - `def __init__(self, items, matched)`
+    - `def __init__(self, items, matched, maxlen)`
     - `def kind(self, o)`
     - `def __getitem__(self, k)`
 
@@ -1393,7 +1430,7 @@
 
     - `def __repr__(self)`
 
-- `@patch def find_cells(self, pat, cell_type, ids, context)`
+- `@patch def find_cells(self, pat, cell_type, ids, context, maxlen)`
     Find live cells matching all the given criteria, plus `context` neighbouring cells
 
 - `def deep_merge(d, u)`
@@ -1425,6 +1462,8 @@
 > Network, HTTP, and URL functions
 > 
 > Every URL function here goes through `urlopen`. It quotes the URL, sends `url_default_headers`, and encodes `data`. On an HTTP error it raises the status-specific exception for the code, such as `HTTP404NotFoundError` or `HTTP503ServiceUnavailableError`. Each is a subclass of `HTTP4xxClientError` or `HTTP5xxServerError`. Its message includes the response body. The module also has TCP and Unix-socket clients and servers, and helpers that wait for a condition or a free port.
+> 
+> Main entry points: `urlopen`, `urlread`, `urljson`, `urlsave`, `urlretrieve`, `urlquote`, `urlclean`, `urlvalid`, `start_server`, `start_client`, `waitfor`, `waitfor_async`, `is_port_free`, `free_port`, `wait_port_free`, `wait_port_free_async`. Use `xdir(fastcore.net)` or `doc(fastcore.net, all=True)` for the full list including `HTTP4xx`/`HTTP5xx` error classes.
 > 
 > Docs: https://fastcore.fast.ai/net.html.md
 
@@ -1497,7 +1536,7 @@
 
 > Threading and multiprocessing functions
 > 
-> `parallel(f, items)` applies `f` to each item using a process pool. Set `threadpool=True` to use threads. Set `n_workers` to control concurrency, or to 0 for serial execution when debugging. Optional arguments include a `progress` bar, a `pause` between starts, and `return_exceptions` to collect errors. `parallel_async` runs work concurrently with asyncio.
+> `parallel(f, items)` applies `f` to each item using a process pool. On POSIX, the default start method is `fork`, or `forkserver` with worker recycling. Pass `method=` to choose a start method. Set `threadpool=True` to use threads. Set `n_workers` to control concurrency, or to 0 for serial execution when debugging. Optional arguments include a `progress` bar, a `pause` between starts, `return_exceptions` to collect errors, and `max_tasks_per_child=1` to run each item in a new process (Python 3.11 and later, with `f` importable from a module rather than defined in `__main__`). `parallel_async` runs work concurrently with asyncio.
 > 
 > `@threaded` runs a function in a background thread and returns the thread. Read its `result` attribute after it finishes. Set `process=True` to run in a process. `startthread` and `startproc` start their decorated functions immediately.
 > 
@@ -1541,6 +1580,8 @@
 
 ## fastcore.py2pyi
 
+> Generate `.pyi` stubs for wildcard imports, `@patch`, and `@delegates`
+> 
 > Docs: https://fastcore.fast.ai/py2pyi.html.md
 
 - `def imp_mod(module_path, package)`
@@ -2075,6 +2116,12 @@
 
 - `def detect_mime(data)`
     Get the MIME type for bytes `data`, covering common PDF, audio, video, and image types
+
+- `def to_data_url(data, mime)`
+    Encode `data` as a base64 data URL
+
+- `def from_data_url(url, decode)`
+    Parse a base64 `data:` URL into `(data, mime)`, or `None`
 
 - `def bunzip(fn)`
     bunzip `fn`, raising exception if output already exists
