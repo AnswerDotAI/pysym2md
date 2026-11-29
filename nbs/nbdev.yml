@@ -1,9 +1,0 @@
-project:
-  output-dir: _docs
-
-website:
-  title: "pysym2md"
-  site-url: "https://AnswerDotAI.github.io/pysym2md"
-  description: "Generate manifest of public symbols win python projects w/docstrings"
-  repo-branch: main
-  repo-url: "https://github.com/AnswerDotAI/pysym2md"
