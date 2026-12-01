@@ -18,7 +18,7 @@ dependencies = ['fastcore>=1.14.6', 'astroid']
 Repository = "https://github.com/AnswerDotAI/pysym2md"
 Documentation = "https://AnswerDotAI.github.io/pysym2md/"
 
-[project.entry-points.nbdev]
+[project.entry-points.fastship]
 pysym2md = "pysym2md._modidx:d"
 
 

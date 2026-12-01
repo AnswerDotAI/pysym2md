@@ -5,6 +5,8 @@ d = { 'settings': { 'branch': 'main',
                 'git_url': 'https://github.com/AnswerDotAI/pysym2md',
                 'doc_host': 'https://AnswerDotAI.github.io',
                 'doc_baseurl': '/pysym2md'},
-  'syms': { 'pysym2md.core': { 'pysym2md.core': ('docs/api/core.html', 'pysym2md/core.py'),
-                               'pysym2md.core.pysym2md': ('docs/api/core.html#pysym2md', 'pysym2md/core.py'),
-                               'pysym2md.core.generate_markdown': ('docs/api/core.html#generate_markdown', 'pysym2md/core.py')}}}
+  'syms': { 'pysym2md.core': { 'pysym2md.core': ('api/core.html', 'pysym2md/core.py'),
+                               'pysym2md.core.pysym2md': ('api/core.html#pysym2md', 'pysym2md/core.py'),
+                               'pysym2md.core.generate_markdown': ('api/core.html#generate_markdown', 'pysym2md/core.py')}}}
+
+docs = {'API': ['pysym2md.core']}
