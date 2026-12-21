@@ -54,7 +54,7 @@ def generate_markdown(
             symbols = _get_public_symbols(module, include_no_docstring)
             if symbols:
                 markdown.append(f"## {module_name}\n\n")
-                module_doc = module.doc_node.value if module.doc_node else ""
+                module_doc = _doc(module)
                 if module_doc: markdown.append("> " + "\n> ".join(module_doc.strip().split('\n')) + "\n\n")
                 markdown.extend(_render_symbol(sym) for sym in symbols)
             elif verbose: print(f"No public symbols found in {module_name}")
@@ -75,31 +75,39 @@ def _get_params(func):
     return ', '.join(params)
 
 
+def _doc(obj): return obj.doc_node.value if obj.doc_node else ""
+
+
 def _process_function(func, name, include_no_docstring):
-    params = _get_params(func)
-    doc = func.doc_node.value if func.doc_node else ""
-    if include_no_docstring or doc: return ('function', name, f"{name}({params})", doc, _get_decorators(func))
-    return None
+    doc = _doc(func)
+    if not (include_no_docstring or doc): return None
+    return ('function', name, f"{name}({_get_params(func)})", doc, _get_decorators(func))
 
 
-def _process_method(method, method_name):
+def _process_method(method, method_name, include_no_docstring):
+    doc = _doc(method)
+    if not (include_no_docstring or doc): return None
     decs = _get_decorators(method)
     sig = method_name if any(d == 'property' for d in decs) else f"{method_name}({_get_params(method)})"
-    doc = method.doc_node.value if method.doc_node else ""
     return (method_name, sig, doc, decs)
 
 
+def _methods(cls, include_no_docstring, enum=False):
+    res = [_process_method(m, mn, include_no_docstring) for mn, m in cls.items() if _is_valid_method(m, mn) and not (enum and _is_enum_builtin(mn))]
+    return [m for m in res if m]
+
+
 def _process_class(cls, name, include_no_docstring):
-    doc = cls.doc_node.value if cls.doc_node else ""
-    methods = [_process_method(m, mn) for mn, m in cls.items() if _is_valid_method(m, mn)]
-    return ('class', name, doc, _get_decorators(cls), methods)
+    doc = _doc(cls)
+    if not (include_no_docstring or doc): return None
+    return ('class', name, doc, _get_decorators(cls), _methods(cls, include_no_docstring))
 
 
 def _process_enum(cls, name, include_no_docstring):
-    doc = cls.doc_node.value if cls.doc_node else ""
+    doc = _doc(cls)
+    if not (include_no_docstring or doc): return None
     members = [mn for mn, m in cls.items() if not mn.startswith('_') and not isinstance(m, FunctionDef) and not _is_enum_builtin(mn)]
-    methods = [_process_method(m, mn) for mn, m in cls.items() if _is_valid_method(m, mn) and not _is_enum_builtin(mn)]
-    return ('enum', name, (members, methods), doc, _get_decorators(cls))
+    return ('enum', name, (members, _methods(cls, include_no_docstring, enum=True)), doc, _get_decorators(cls))
 
 
 def _get_public_symbols(module, include_no_docstring):
@@ -107,47 +115,32 @@ def _get_public_symbols(module, include_no_docstring):
     for name, obj in module.items():
         if not _is_public_symbol(name): continue
         try:
-            if isinstance(obj, FunctionDef):
-                if sym := _process_function(obj, name, include_no_docstring): symbols.append(sym)
-            elif isinstance(obj, ClassDef):
-                fn = _process_enum if any('Enum' in str(b) for b in obj.bases) else _process_class
-                symbols.append(fn(obj, name, include_no_docstring))
+            if isinstance(obj, FunctionDef): fn = _process_function
+            elif isinstance(obj, ClassDef): fn = _process_enum if any('Enum' in str(b) for b in obj.bases) else _process_class
+            else: continue
+            if sym := fn(obj, name, include_no_docstring): symbols.append(sym)
         except Exception as e: raise RuntimeError(f"Error processing symbol {name}: {e}")
     return symbols
 
 
-def _format_enum(name, members_and_methods, doc, decorators=None):
-    members, methods = members_and_methods
-    dec = ' '.join(f'@{d}' for d in decorators) + ' ' if decorators else ''
-    out = f"- `{dec.strip()}{' ' if dec else ''}class {name}(Enum)`\n"
-    if doc: out += '    ' + '\n    '.join(doc.strip().split('\n')) + '\n'
-    out += f'    Members: {", ".join(members)}\n\n'
-    for _, msig, mdoc, mdecs in methods:
-        mdec = ' '.join(f'@{d}' for d in mdecs)
-        out += f"    - `{mdec + ' ' if mdec else ''}{msig}`\n"
-        if mdoc: out += f"        {mdoc.strip()}\n\n"
-    return out + '\n'
+def _definition(sig, decorators, doc='', indent=''):
+    prefix = ''.join(f'@{d} ' for d in decorators)
+    out = f"{indent}- `{prefix}{sig}`\n"
+    if doc: out += f"{indent}    {doc.strip()}\n\n"
+    return out
 
 
 def _render_symbol(symbol):
-    kind = symbol[0]
-    if kind == 'function':
-        _, _, sig, doc, decs = symbol
-        dec = ' '.join(f'@{d}' for d in decs)
-        out = f"- `{dec + ' ' if dec else ''}def {sig}`\n"
-        return out + (f"    {doc.strip()}\n\n" if doc else "")
-    if kind == 'class':
-        _, name, doc, decs, methods = symbol
-        dec = ' '.join(f'@{d}' for d in decs)
-        parts = [f"- `{dec + ' ' if dec else ''}class {name}`\n"]
-        if doc: parts.append(f"    {doc.strip()}\n\n")
-        for _, msig, mdoc, mdecs in methods:
-            mdec = ' '.join(f'@{d}' for d in mdecs)
-            parts.append(f"    - `{mdec + ' ' if mdec else ''}def {msig}`\n")
-            if mdoc: parts.append(f"        {mdoc.strip()}\n\n")
-        parts.append("\n")
-        return ''.join(parts)
-    if kind == 'enum':
-        _, name, members, doc, decs = symbol
-        return _format_enum(name, members, doc, decs)
-    return ''
+    match symbol:
+        case 'function', _, sig, doc, decs: return _definition(f'def {sig}', decs, doc)
+        case 'class', name, doc, decs, methods:
+            out = _definition(f'class {name}', decs, doc)
+            method_prefix = 'def '
+        case 'enum', name, (members, methods), doc, decs:
+            out = _definition(f'class {name}(Enum)', decs)
+            if doc: out += '    ' + '\n    '.join(doc.strip().split('\n')) + '\n'
+            out += f'    Members: {", ".join(members)}\n\n'
+            method_prefix = ''
+        case _: return ''
+    for _, sig, doc, decs in methods: out += _definition(method_prefix + sig, decs, doc, '    ')
+    return out + '\n'
