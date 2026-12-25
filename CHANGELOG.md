@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.1.4
+
+### Bug Fixes
+
+- Fix direct module execution and document hyphenated CLI options ([#8](https://github.com/AnswerDotAI/pysym2md/pull/8)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.1.3
 
 ### New Features
