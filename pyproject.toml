@@ -12,7 +12,7 @@ authors = [{name = "Hamel Husain", email = "hamel.husain@gmail.com"}]
 keywords = ['python', 'astroid', 'markdown', 'docs']
 classifiers = ["Natural Language :: English", "Intended Audience :: Developers", "Development Status :: 3 - Alpha", "Programming Language :: Python :: 3", "Programming Language :: Python :: 3 :: Only"]
 dependencies = ['fastcore>=2.2.16', 'astroid']
-version = "0.1.4"
+version = "0.1.5"
 
 [project.urls]
 Repository = "https://github.com/AnswerDotAI/pysym2md"
