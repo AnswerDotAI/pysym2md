@@ -14,7 +14,7 @@ From the command line:
 
 ```bash
 pysym2md fastcore
-pysym2md fastcore --output_file symbols.md --include_no_docstring
+pysym2md fastcore --output-file symbols.md --include-no-docstring
 ```
 
 From Python:
