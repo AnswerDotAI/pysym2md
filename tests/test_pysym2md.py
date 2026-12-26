@@ -4,7 +4,7 @@ from pysym2md.core import _get_public_symbols
 
 def test_parse_symbols_and_enums():
     mod = parse("""
-def pub(a, *args, **kwargs):
+def pub(a, /, b, *args, flag='`', **kwargs):
     "Public doc"
 
 def undoc(): pass
@@ -34,7 +34,7 @@ class BareEnum(Enum):
     A = 1
 """)
     pub, box, color = _get_public_symbols(mod, False)
-    assert 'def pub(a, *args, **kwargs)' in pub
+    assert "``def pub(a, /, b, *args, flag='`', **kwargs)``" in pub
     assert 'class Box' in box and '@property' in box and 'val' in box and 'val(' not in box
     assert '_secret' not in box and 'undoc_method' not in box
     assert '@unique class Color(Enum)' in color and 'Members: RED, BLUE' in color and 'label(self)' in color
