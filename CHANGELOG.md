@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.1.5
+
+### Bug Fixes
+
+- Preserve complete Python signatures in generated Markdown ([#9](https://github.com/AnswerDotAI/pysym2md/pull/9)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.1.4
 
 ### Bug Fixes
