@@ -37,8 +37,7 @@ def generate_markdown(
             symbols = _get_public_symbols(module, include_no_docstring)
             if symbols:
                 markdown.append(f"## {module_name}\n\n")
-                module_doc = _doc(module)
-                if module_doc: markdown.append("> " + "\n> ".join(module_doc.strip().split('\n')) + "\n\n")
+                if module_doc := _doc(module): markdown.append("> " + "\n> ".join(module_doc.strip().split('\n')) + "\n\n")
                 markdown.extend(symbols)
             elif verbose: print(f"No public symbols found in {module_name}")
         except Exception as e: raise RuntimeError(f"Error processing {module_name}: {str(e)}")
@@ -50,19 +49,14 @@ def _get_decorators(obj): return [d.as_string() for d in obj.decorators.nodes] i
 def _is_enum_builtin(name): return name in {'name', 'value', '_name_', '_value_', 'values', 'names'}
 
 
-def _get_params(func):
-    params = [arg.name for arg in func.args.args]
-    if func.args.vararg: params.append(f"*{func.args.vararg}")
-    if func.args.kwarg: params.append(f"**{func.args.kwarg}")
-    return ', '.join(params)
-
-
 def _doc(obj): return obj.doc_node.value if obj.doc_node else ""
 
 
 def _definition(sig, decorators, doc='', indent=''):
-    prefix = ''.join(f'@{d} ' for d in decorators)
-    out = f"{indent}- `{prefix}{sig}`\n"
+    code = ''.join(f'@{d} ' for d in decorators) + sig
+    fence = '`'
+    while fence in code: fence += '`'
+    out = f"{indent}- {fence}{code}{fence}\n"
     if doc: out += f"{indent}    {doc.strip()}\n\n"
     return out
 
@@ -76,7 +70,7 @@ def _public_defs(scope, kinds, include_no_docstring):
 
 def _function_md(name, func, doc, indent='', prefix='def '):
     decs = _get_decorators(func)
-    sig = name if indent and 'property' in decs else f'{name}({_get_params(func)})'
+    sig = name if indent and 'property' in decs else f'{name}({func.args.format_args()})'
     return _definition(prefix+sig, decs, doc, indent)
 
 
@@ -113,8 +107,6 @@ def pysym2md(
     "Generate a Markdown list of public symbols in `package_name` and write it to `output_file`."
     md = generate_markdown(package_name, include_no_docstring, verbose)
     p = Path(output_file)
-    if p.exists() and p.read_text() == md:
-        if verbose: print(f"No changes to {output_file}")
-        return
-    p.write_text(md)
-    if verbose: print(f"Documentation generated in {output_file}")
+    changed = not p.exists() or p.read_text() != md
+    if changed: p.write_text(md)
+    if verbose: print(f"Documentation generated in {output_file}" if changed else f"No changes to {output_file}")
